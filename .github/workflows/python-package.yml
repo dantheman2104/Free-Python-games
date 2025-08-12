@@ -1,0 +1,98 @@
+import pygame
+import random
+
+# Initialize Pygame
+pygame.init()
+WIDTH, HEIGHT = 400, 600
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+clock = pygame.time.Clock()
+
+# Cube (Player)
+class Cube:
+    def __init__(self):
+        self.x = 50
+        self.y = 300
+        self.velocity = 0
+        self.gravity = 0.5
+        self.size = 30
+
+    def flap(self):
+        self.velocity = -10
+
+    def update(self):
+        self.velocity += self.gravity
+        self.y += self.velocity
+
+    def draw(self, screen):
+        pygame.draw.rect(screen, (255, 0, 255), (self.x, self.y, self.size, self.size))
+
+# Obstacle (Pipe)
+class Obstacle:
+    def __init__(self, x):
+        self.x = x
+        self.width = 50
+        self.gap = 150
+        self.top = random.randint(50, 400)
+        self.speed = 3
+
+    def update(self):
+        self.x -= self.speed
+
+    def draw(self, screen):
+        pygame.draw.rect(screen, (0, 255, 0), (self.x, 0, self.width, self.top))
+        pygame.draw.rect(screen, (0, 255, 0), (self.x, self.top + self.gap, self.width, HEIGHT))
+
+    def collides_with(self, cube):
+        cube_rect = pygame.Rect(cube.x, cube.y, cube.size, cube.size)
+        top_rect = pygame.Rect(self.x, 0, self.width, self.top)
+        bottom_rect = pygame.Rect(self.x, self.top + self.gap, self.width, HEIGHT)
+        return cube_rect.colliderect(top_rect) or cube_rect.colliderect(bottom_rect)
+
+# Possession Stats
+stats = {"corruption": 0, "paranoia": 0}
+
+def update_stats(score):
+    stats["corruption"] = min(100, score * 2)
+    stats["paranoia"] = min(100, score + (stats["corruption"] // 2))
+
+def trigger_effect(stats, screen):
+    if stats["corruption"] > 50 and random.random() < 0.1:
+        glitch = pygame.Surface(screen.get_size())
+        glitch.fill((random.randint(100,255), 0, random.randint(100,255)))
+        screen.blit(glitch, (0, 0))
+
+# Game Setup
+cube = Cube()
+obstacles = [Obstacle(WIDTH)]
+score = 0
+running = True
+
+# Game Loop
+while running:
+    screen.fill((0, 0, 0))
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
+            cube.flap()
+
+    cube.update()
+    cube.draw(screen)
+
+    for obs in obstacles:
+        obs.update()
+        obs.draw(screen)
+        if obs.collides_with(cube):
+            running = False
+        if obs.x + obs.width < 0:
+            obstacles.remove(obs)
+            obstacles.append(Obstacle(WIDTH))
+            score += 1
+
+    update_stats(score)
+    trigger_effect(stats, screen)
+
+    pygame.display.flip()
+    clock.tick(60)
+
+pygame.quit()
